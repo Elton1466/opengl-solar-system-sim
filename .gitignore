@@ -1,0 +1,16 @@
+# Compiled binaries & object files
+a.out
+solar_system_sim
+*.o
+*.out
+*.exe
+
+# CMake build directories
+build/
+cmake-build-*/
+
+# IDEs & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

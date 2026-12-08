@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  build-cpp:
+    name: C++17 OpenGL Build (CMake + Makefile)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install OpenGL & FreeGLUT headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake freeglut3-dev libglu1-mesa-dev libgl1-mesa-dev
+
+      - name: Build with CMake (-Wall -Wextra -Wpedantic)
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j
+
+      - name: Build with Makefile (-Werror)
+        run: make CXXFLAGS="-std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude"
+
+  docker-build:
+    name: Docker Build Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Build Docker image
+        run: docker build -t opengl-solar-system-sim:ci .
