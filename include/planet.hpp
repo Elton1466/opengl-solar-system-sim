@@ -1,7 +1,9 @@
 #ifndef SOLAR_SYSTEM_PLANET_HPP
 #define SOLAR_SYSTEM_PLANET_HPP
 
-#include <GL/glut.h>
+#include <array>
+
+namespace solar {
 
 struct PlanetInfo {
     const char* name;
@@ -15,16 +17,18 @@ struct PlanetConfig {
     const char* texturePath;
     float radius;
     float orbitRadius;
-    float orbitSpeed;
-    float rotationSpeed;
+    float orbitSpeedDegPerSec;
+    float rotationSpeedDegPerSec;
     bool hasMoon;
     bool hasRings;
+    std::array<float, 3> fallbackRgb;
 };
 
 struct PlanetState {
-    float orbitAngle;
-    float rotationAngle;
-    GLuint textureId;
+    float orbitAngle{0.0f};
+    float rotationAngle{0.0f};
 };
+
+} // namespace solar
 
 #endif // SOLAR_SYSTEM_PLANET_HPP
