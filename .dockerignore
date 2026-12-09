@@ -1,0 +1,10 @@
+.git/
+.github/
+build/
+solar_system_sim
+*.o
+*.out
+.vscode/
+.idea/
+.DS_Store
+README*.md

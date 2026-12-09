@@ -7,8 +7,8 @@ on:
     branches: ["main"]
 
 jobs:
-  build-cpp:
-    name: C++17 OpenGL Build (CMake + Makefile)
+  build-and-test-cpp:
+    name: C++17 Build, CTest & ASan/UBSan Verification
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -19,20 +19,27 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake freeglut3-dev libglu1-mesa-dev libgl1-mesa-dev
 
-      - name: Build with CMake (-Wall -Wextra -Wpedantic)
+      - name: Build & run CTest with CMake + ASan/UBSan
         run: |
-          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DSOLAR_ENABLE_SANITIZERS=ON
           cmake --build build -j
+          ctest --test-dir build --output-on-failure
 
-      - name: Build with Makefile (-Werror)
-        run: make CXXFLAGS="-std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude"
+      - name: Verify CWD-independent asset resolution from build/
+        run: (cd build && ./solar_system_sim --verify-assets)
+
+      - name: Build & test with Makefile (-Werror -Wshadow -Wconversion + ASan/UBSan)
+        run: make clean && make test
 
   docker-build:
-    name: Docker Build Verification
+    name: Multi-Stage Non-Root Docker Verification
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Build Docker image
+      - name: Build multi-stage Docker image
         run: docker build -t opengl-solar-system-sim:ci .
+
+      - name: Run headless asset verification inside non-root container
+        run: docker run --rm opengl-solar-system-sim:ci --verify-assets

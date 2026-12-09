@@ -1,4 +1,5 @@
-FROM ubuntu:24.04
+# Stage 1: Build binary and verify unit tests with CTest
+FROM ubuntu:24.04 AS builder
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -10,12 +11,35 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1-mesa-dev \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app
-COPY CMakeLists.txt Makefile ./
+WORKDIR /src
+COPY CMakeLists.txt ./
 COPY include ./include
 COPY src ./src
+COPY tests ./tests
 COPY assets ./assets
 
-RUN cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
+RUN cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
+    && cmake --build build -j \
+    && ctest --test-dir build --output-on-failure
 
-CMD ["./build/solar_system_sim"]
+# Stage 2: Minimal non-root runtime image (no compiler/CMake shipped)
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libglut3.12 \
+    libglu1-mesa \
+    libgl1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --shell /bin/bash appuser
+
+WORKDIR /app
+COPY --from=builder /src/build/solar_system_sim ./solar_system_sim
+COPY --from=builder /src/assets ./assets
+RUN chown -R appuser:appuser /app
+
+USER appuser
+
+ENTRYPOINT ["./solar_system_sim"]
+CMD ["--verify-assets"]

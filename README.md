@@ -2,45 +2,124 @@
 
 # OpenGL 3D Solar System Simulation (C++17 / FreeGLUT)
 
-**Interactive 3D Solar System simulation built in modern C++17 with OpenGL, GLU, and FreeGLUT — featuring orbital mechanics, UV-mapped planetary textures, Saturn's rings, Earth's Moon, a 2,000-star skybox, dynamic planet-tracking camera, and a real-time 2D telemetry HUD.**
-
-[🇺🇸 English](#-english) · [🇧🇷 Português](#-português)
+**Interactive 3D Solar System simulation in C++17 and OpenGL/FreeGLUT — featuring a decoupled OpenGL-free core (`SolarSystemSimulation` + hardened RAII BMP parser), delta-time orbital mechanics, UV-mapped textures, Saturn's rings, Earth's Moon, a 2,000-star skybox, responsive 2D telemetry HUD, and CTest + ASan/UBSan verification.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/Elton1466/opengl-solar-system-sim/ci.yml?style=flat-square&label=CI)](https://github.com/Elton1466/opengl-solar-system-sim/actions)
-[![C++](https://img.shields.io/badge/C%2B%2B-17-00599C?style=flat-square&logo=cplusplus&logoColor=white)](https://isocpp.org/)
+[![C++17](https://img.shields.io/badge/C%2B%2B-17_%2B_ASan%2FUBSan-00599C?style=flat-square&logo=cplusplus&logoColor=white)](https://isocpp.org/)
 [![OpenGL](https://img.shields.io/badge/OpenGL-FreeGLUT-5586A4?style=flat-square&logo=opengl&logoColor=white)](https://www.opengl.org/)
-[![CMake](https://img.shields.io/badge/Build-CMake_%2B_Make-064F8C?style=flat-square&logo=cmake&logoColor=white)](#building--running)
+[![Docker](https://img.shields.io/badge/Docker-Multi--Stage_Non--Root-2496ED?style=flat-square&logo=docker&logoColor=white)](#docker)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
+
+> [🇧🇷 Leia a documentação em Português (PT-BR)](README.pt-BR.md)
 
 </div>
 
 ---
 
-## 🇺🇸 English
+## 1. Project Overview
 
-### Problem & Solution
+`opengl-solar-system-sim` is a modular C++17 + OpenGL/FreeGLUT 3D Solar System simulation modeling the Sun, all 8 planets, Earth's Moon, Saturn's tilted ring system, and a 2,000-star spherical skybox. The project separates pure simulation math and binary BMP decoding (`solar_core`) from OpenGL/FreeGLUT rendering so core logic and all 11 planetary textures are verified automatically via CTest and AddressSanitizer/UBSan in headless CI.
 
-- **Problem:** Demonstrating core 3D Computer Graphics primitives — hierarchical matrix transformations, perspective projection, UV sphere mapping, point-source lighting, and 2D orthographic HUD overlays — without relying on high-level game engines.
-- **Solution:** A modular C++17 OpenGL/FreeGLUT engine modeling the Sun, all 8 planets, Earth's Moon, and Saturn's inclined ring system with custom standards-compliant BMP texture loading, real-time camera tracking, and a sci-fi 2D HUD.
+## 2. Problem Statement
 
-### Key Features
+Demonstrating foundational 3D Computer Graphics primitives — hierarchical matrix transformations, perspective/orthographic projections, UV sphere mapping, point-source lighting, and custom binary BMP parsing — directly on OpenGL without high-level game engines, while preserving C++17 memory safety, frame-rate-independent motion, and automated testing.
 
-- **Hierarchical 3D Transformations:** Nested OpenGL matrix stacks (`glPushMatrix` / `glPopMatrix`) drive planetary orbits around the Sun, axial spin (including Venus's retrograde rotation), Earth's orbiting Moon, and Saturn's tilted ring geometry.
-- **Custom BMP Texture Loader & UV Mapping:** Standards-compliant binary BMP parser (`std::memcpy` header decoding, `GL_BGR` pixel format, linear filtering) mapped onto `GLUquadricObj` spheres and a textured `GL_QUAD_STRIP` ring.
-- **Dynamic Point Lighting & Starfield:** Point light (`GL_LIGHT0`) emitted from the origin illuminates each planet realistically against a spherical distribution of 2,000 procedural stars.
-- **Interactive Camera & Telemetry HUD:** Focus on any celestial body (`0`–`8`), adjust orbital simulation speed, pause/resume, tilt camera elevation, and inspect real-time physical telemetry (diameter, average temperature, orbital period) in an orthographic 2D overlay.
+## 3. Key Features
 
-### Rendering Loop Architecture
+- **Frame-Rate-Independent Orbital Mechanics (`dt`):** `SolarSystemSimulation` advances planetary orbits, axial rotation (including Venus's retrograde spin), and Earth's Moon using real elapsed delta-time with `std::clamp` guards on speed (`0.2x`–`20.0x`), elevation (`0.0`–`1.5 rad`), and zoom (`2.5`–`75.0`).
+- **Hardened RAII BMP Parser (`bmp_image.cpp`):** Standards-compliant 24-bit `BI_RGB` binary parser using `std::ifstream` and explicit little-endian byte decoding, enforcing dimension caps (`<= 8192`), `uint64_t` overflow checks, header `imageSize` consistency, top-down BMP flipping, and 4-byte scanline padding removal.
+- **CWD-Independent Asset Resolution & Color Fallbacks:** Resolves `assets/textures/*.bmp` from the working directory, parent directory (`build/`), or executable path via `std::filesystem`, with per-planet fallback RGB colors if a texture is unavailable.
+- **Dynamic Camera & Responsive 2D Telemetry HUD:** Tracks any celestial body (`0`–`8`) with mathematically matched right-handed coordinates and renders a responsive pixel-anchored 2D orthographic HUD displaying diameter, average temperature, orbital period, and live simulation speed.
+- **Headless Asset Verification (`--verify-assets`):** Allows verifying all 11 BMP planetary textures without an X11 display server in CI and Docker containers.
+- **Clean OpenGL Resource Lifecycle:** Explicitly frees `GLUquadricObj` and uploaded OpenGL textures via `cleanupScene()` on clean FreeGLUT loop exit.
+
+## 4. Technology Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Language** | C++17 (`-Wall -Wextra -Wpedantic -Werror -Wshadow -Wconversion`) |
+| **Graphics & Windowing** | OpenGL (fixed-function compatibility profile), GLU, FreeGLUT |
+| **Testing & Sanitizers** | `CTest`, `<cassert>`, AddressSanitizer & UndefinedBehaviorSanitizer (`-fsanitize=address,undefined`) |
+| **Build & Automation** | CMake `3.16+`, GNU Make, multi-stage non-root Docker (`ubuntu:24.04`), GitHub Actions CI |
+
+## 5. Architecture
 
 ```mermaid
-flowchart LR
-    Timer[60 FPS Timer · 16ms] --> State[Update Orbital & Axial Angles]
-    State --> Camera[Dynamic gluLookAt Target Tracking]
-    Camera --> Stars[3D Starfield · 2,000 Stars]
-    Stars --> Sun[Emissive Sun + GL_LIGHT0 Point Light]
-    Sun --> Planets[8 Planets + Earth's Moon + Saturn Rings]
-    Planets --> HUD[2D Orthographic Telemetry HUD]
-    HUD --> Swap[Double Buffer Swap]
+flowchart TD
+    subgraph Core["solar_core (Pure C++17 — Zero OpenGL, Tested via CTest + ASan/UBSan)"]
+        SIM["simulation.hpp / simulation.cpp (dt step, <random> starfield, camera & std::clamp)"]
+        BMP["bmp_image.hpp / bmp_image.cpp (Safe RAII BMP parser + std::filesystem resolver)"]
+        TESTS["tests/test_simulation.cpp & tests/test_bmp_image.cpp"] --> SIM
+        TESTS --> BMP
+    end
+
+    subgraph GL["OpenGL / FreeGLUT Presentation Layer"]
+        TEX["texture_loader.cpp (GLuint texture upload)"] --> BMP
+        HUD["hud.cpp (Viewport-responsive 2D orthographic HUD)"]
+        MAIN["main.cpp (FreeGLUT callbacks, --verify-assets & cleanupScene)"] --> SIM
+        MAIN --> TEX
+        MAIN --> HUD
+    end
+```
+
+## 6. Project Structure
+
+```text
+opengl-solar-system-sim/
+├── .github/workflows/ci.yml      # CMake + CTest (ASan/UBSan), Makefile (-Werror) & Docker CI
+├── assets/textures/              # 11 optimized 24-bit BMP planetary textures (3.80 MB)
+├── include/
+│   ├── planet.hpp                # OpenGL-free PlanetInfo, PlanetConfig & PlanetState structs
+│   ├── bmp_image.hpp             # Hardened RAII BMP parser & asset path resolver
+│   ├── simulation.hpp            # Pure SolarSystemSimulation & camera pose math
+│   ├── texture_loader.hpp        # OpenGL texture upload wrapper
+│   └── hud.hpp                   # Responsive 2D orthographic HUD interface
+├── src/
+│   ├── bmp_image.cpp
+│   ├── simulation.cpp
+│   ├── texture_loader.cpp
+│   ├── hud.cpp
+│   └── main.cpp                  # CLI flags (--verify-assets/--help) & FreeGLUT renderer
+├── tests/
+│   ├── test_bmp_image.cpp        # All 11 real BMPs + row padding + top-down + CWE-125/190/770 tests
+│   └── test_simulation.cpp       # dt step, Venus retrograde, clamp bounds, camera & starfield tests
+├── .dockerignore
+├── CMakeLists.txt
+├── Dockerfile                    # Multi-stage non-root Ubuntu 24.04 image
+├── Makefile
+├── LICENSE
+├── README.md
+└── README.pt-BR.md
+```
+
+## 7. Installation
+
+### Prerequisites (Ubuntu / Debian)
+```bash
+sudo apt-get update
+sudo apt-get install -y build-essential cmake freeglut3-dev libglu1-mesa-dev libgl1-mesa-dev
+```
+
+## 8. Usage
+
+### Build & Run with CMake
+```bash
+git clone https://github.com/Elton1466/opengl-solar-system-sim.git
+cd opengl-solar-system-sim
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+
+# Launch interactive 3D window (works from repo root or inside build/)
+./build/solar_system_sim
+
+# Or run headless texture verification (no X11 required)
+./build/solar_system_sim --verify-assets
+```
+
+### Build & Run with Makefile
+```bash
+make
+./solar_system_sim
 ```
 
 ### Keyboard Controls
@@ -49,36 +128,58 @@ flowchart LR
 | :---: | :--- |
 | `0` | Focus camera on the **Sun** (full Solar System view) |
 | `1` – `8` | Track **Mercury** (`1`) through **Neptune** (`8`) |
-| `W` / `S` | Increase / decrease camera elevation angle |
-| `A` / `D` | Decrease / increase orbital simulation speed |
+| `W` / `S` | Increase / decrease camera elevation (`0.0`–`1.5 rad`) |
+| `A` / `D` | Decrease / increase orbital speed (`0.2x`–`20.0x`) |
 | `Space` | Pause / resume simulation |
-| `+` / `-` | Zoom camera in / out |
-| `Esc` | Exit simulation |
+| `+` / `-` | Zoom camera in / out (`2.5`–`75.0`) |
+| `Esc` | Exit cleanly and free OpenGL resources |
 
-### Building & Running
-
-#### Prerequisites (Ubuntu / Debian)
+### Docker
 ```bash
-sudo apt-get update
-sudo apt-get install -y build-essential cmake freeglut3-dev libglu1-mesa-dev libgl1-mesa-dev
+docker build -t opengl-solar-system-sim .
+
+# Headless asset & binary verification inside the non-root container
+docker run --rm opengl-solar-system-sim --verify-assets
 ```
 
-#### Build with CMake
+## 9. Examples
+
+Running `./solar_system_sim --verify-assets`:
+
+```text
+[OK] assets/textures/sun.bmp (512x256, 393216 bytes)
+[OK] assets/textures/mercury.bmp (512x256, 393216 bytes)
+...
+[OK] assets/textures/saturn_ring.bmp (256x64, 49152 bytes)
+Verified 11/11 BMP planetary textures successfully.
+```
+
+*(Recommended addition: capture a 1280×720 screenshot on a desktop display and place it at `docs/preview.png`.)*
+
+## 10. Testing
+
 ```bash
-git clone https://github.com/Elton1466/opengl-solar-system-sim.git
-cd opengl-solar-system-sim
-cmake -B build -DCMAKE_BUILD_TYPE=Release
+# Run CMake CTest with AddressSanitizer + UBSan
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DSOLAR_ENABLE_SANITIZERS=ON
 cmake --build build -j
-./build/solar_system_sim
+ctest --test-dir build --output-on-failure
+
+# Or run the Makefile ASan/UBSan test target directly
+make test
 ```
 
-#### Build with Makefile
-```bash
-make
-./solar_system_sim
-```
+## 11. Roadmap
 
-### Academic Context & Contributors
+- Add mouse-drag camera azimuth orbit and toggle keys for orbital rings (`O`) and HUD visibility (`H`).
+- Capture and embed a 1280×720 desktop screenshot / GIF preview in `docs/`.
+
+## 12. Known Limitations
+
+- **Legacy OpenGL pipeline:** Uses the OpenGL fixed-function compatibility profile (`glBegin`/`glEnd`, `gluSphere`, `GL_LIGHT0`) rather than programmable GLSL shaders/VAOs, preserving the academic Computer Graphics scope.
+- **Display server required for GUI:** Interactive 3D rendering requires a local OpenGL/X11 session (headless environments and Docker default to `--verify-assets`).
+- **Visual rendering tests:** Automated CTest suites verify the pure C++17 simulation core and BMP parser under ASan/UBSan; GPU pixel output is validated manually.
+
+## 13. Academic Context, Contributors & Transparency
 
 Developed for **Computer Graphics** (*Computação Gráfica*) in the B.Sc. in Information Systems program at **IFSP — Campus São Paulo**, in collaboration with:
 
@@ -86,62 +187,7 @@ Developed for **Computer Graphics** (*Computação Gráfica*) in the B.Sc. in In
 - **Andrey Gustavo Segantin dos Santos** — [GitHub (@AndreyGustavo267)](https://github.com/AndreyGustavo267) · [LinkedIn](https://linkedin.com/in/andrey-gustavo-s-dos-santos-6691a333a)
 - **Elton Lima Araujo** — [GitHub (@Elton1466)](https://github.com/Elton1466) · [LinkedIn](https://www.linkedin.com/in/elton-lima-araujo/)
 
-*Original academic team repository:* [joaogust/Sistema_Solar_OpenGL](https://github.com/joaogust/Sistema_Solar_OpenGL). This portfolio edition removes committed binaries (`a.out`), optimizes planetary textures from 60.5 MB down to 3.8 MB, modularizes the source code into C++17 headers/units (`-Wall -Wextra -Wpedantic -Werror` clean), and adds CMake, Makefile, Dockerfile, GitHub Actions CI, and bilingual documentation.
+*Original academic team repository:* [joaogust/Sistema_Solar_OpenGL](https://github.com/joaogust/Sistema_Solar_OpenGL).  
+*AI Assistance Note: AI coding tools were used as a development assistant during C++17 modularization, BMP security hardening, unit test scaffolding, CMake/Docker/CI setup, and documentation. All engineering decisions and build validations were conducted and verified by the author.*
 
-### AI Assistance Note
-
-AI coding tools were used as a development assistant during C++17 modularization, strict compiler warning remediation, texture optimization, CMake/CI setup, and bilingual documentation. All technical decisions and build validations were reviewed and verified by the author.
-
-### License & Contact
-
-Licensed under the [MIT License](LICENSE).  
-**Portfolio Maintainer:** Elton Lima Araujo · [LinkedIn](https://www.linkedin.com/in/elton-lima-araujo/) · [Email](mailto:eltonlimaaraujo@outlook.com) · [Portfolio](https://portfolio-elton-araujo.vercel.app/)
-
----
-
-## 🇧🇷 Português
-
-### Problema & Solução
-
-- **Problema:** Demonstrar na prática os fundamentos de Computação Gráfica 3D — transformações hierárquicas de matrizes, projeção em perspectiva, mapeamento UV em esferas, iluminação pontual e HUD ortográfico 2D — diretamente em OpenGL sem motores prontos.
-- **Solução:** Simulação interativa modular em **C++17 + OpenGL/FreeGLUT** representando o Sol, os 8 planetas, a Lua e os anéis inclinados de Saturno, com carregador BMP próprio, câmera que acompanha o planeta selecionado e HUD de telemetria em tempo real.
-
-### Como Compilar e Executar
-
-```bash
-# Instalar dependências (Ubuntu/Debian)
-sudo apt-get install -y build-essential cmake freeglut3-dev libglu1-mesa-dev libgl1-mesa-dev
-
-# Compilar e executar via Makefile
-make && ./solar_system_sim
-
-# Ou via CMake
-cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j && ./build/solar_system_sim
-```
-
-### Contexto Acadêmico & Equipe
-
-Projeto desenvolvido para a disciplina **Computação Gráfica** no Bacharelado em Sistemas de Informação do **IFSP — Campus São Paulo**, em conjunto com:
-
-- **João Gustavo dos Santos** — [GitHub (@joaogust)](https://github.com/joaogust) · [LinkedIn](https://www.linkedin.com/in/joao-gustavo-dos-santos/)
-- **Andrey Gustavo Segantin dos Santos** — [GitHub (@AndreyGustavo267)](https://github.com/AndreyGustavo267) · [LinkedIn](https://linkedin.com/in/andrey-gustavo-s-dos-santos-6691a333a)
-- **Elton Lima Araujo** — [GitHub (@Elton1466)](https://github.com/Elton1466) · [LinkedIn](https://www.linkedin.com/in/elton-lima-araujo/)
-
-*Repositório acadêmico original da equipe:* [joaogust/Sistema_Solar_OpenGL](https://github.com/joaogust/Sistema_Solar_OpenGL).
-
-### Nota sobre Uso de IA
-
-Ferramentas de IA foram utilizadas como apoio na modularização em C++17, correção de avisos de compilação, otimização de texturas, configuração de CMake/CI e documentação bilíngue. Todas as decisões técnicas e validações de build foram revisadas e verificadas pelo autor.
-
-### Licença & Contato
-
-Distribuído sob a licença [MIT](LICENSE).  
-**Responsável pelo portfólio:** Elton Lima Araujo · [LinkedIn](https://www.linkedin.com/in/elton-lima-araujo/) · [E-mail](mailto:eltonlimaaraujo@outlook.com) · [Portfólio](https://portfolio-elton-araujo.vercel.app/)
-
----
-
-<div align="center">
-
-[↑ Back to Top / Voltar ao topo](#opengl-3d-solar-system-simulation-c17--freeglut)
-
-</div>
+Licensed under the [MIT License](LICENSE).
