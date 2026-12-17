@@ -19,6 +19,14 @@
 
 O `opengl-solar-system-sim` é uma simulação interativa 3D em C++17 + OpenGL/FreeGLUT modelando o Sol, os 8 planetas, a Lua da Terra, os anéis inclinados de Saturno e 2.000 estrelas distribuídas esfericamente. O projeto isola a física orbital e o parser binário BMP (`solar_core`) da camada OpenGL, permitindo testar toda a lógica e validar as 11 texturas planetárias automaticamente via CTest e AddressSanitizer/UBSan em CI *headless*.
 
+### Capturas de Tela
+
+![Visão geral 3D do Sistema Solar em OpenGL com Sol, órbitas, planetas, campo estelar e HUD 2D de telemetria](docs/images/solar-system-overview.png)
+
+| Close-up de Saturno e Anéis (`6`) | Close-up da Terra e Lua (`3`) |
+| :---: | :---: |
+| ![Saturno e anéis texturizados inclinados com HUD de telemetria](docs/images/saturn-rings-closeup.png) | ![Terra e Lua em órbita com HUD de telemetria](docs/images/earth-moon-closeup.png) |
+
 ## 2. Principais Funcionalidades
 
 - **Mecânica Orbital Independente de FPS (`dt`):** `SolarSystemSimulation` avança órbitas, rotação axial (incluindo rotação retrógrada de Vênus) e órbita da Lua usando delta-time real, com limites protegidos por `std::clamp` para velocidade (`0.2x`–`20.0x`), elevação (`0.0`–`1.5 rad`) e zoom (`2.5`–`75.0`).

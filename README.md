@@ -20,6 +20,14 @@
 
 `opengl-solar-system-sim` is a modular C++17 + OpenGL/FreeGLUT 3D Solar System simulation modeling the Sun, all 8 planets, Earth's Moon, Saturn's tilted ring system, and a 2,000-star spherical skybox. The project separates pure simulation math and binary BMP decoding (`solar_core`) from OpenGL/FreeGLUT rendering so core logic and all 11 planetary textures are verified automatically via CTest and AddressSanitizer/UBSan in headless CI.
 
+### Visual Preview
+
+![OpenGL 3D Solar System overview showing the Sun, orbital ellipses, planets, 2,000-star skybox, and live 2D telemetry HUD](docs/images/solar-system-overview.png)
+
+| Saturn & Tilted Rings Close-Up (`6`) | Earth & Moon Close-Up (`3`) |
+| :---: | :---: |
+| ![Saturn and tilted textured rings close-up with telemetry HUD](docs/images/saturn-rings-closeup.png) | ![Earth and Moon orbital close-up with telemetry HUD](docs/images/earth-moon-closeup.png) |
+
 ## 2. Problem Statement
 
 Demonstrating foundational 3D Computer Graphics primitives — hierarchical matrix transformations, perspective/orthographic projections, UV sphere mapping, point-source lighting, and custom binary BMP parsing — directly on OpenGL without high-level game engines, while preserving C++17 memory safety, frame-rate-independent motion, and automated testing.
@@ -68,6 +76,7 @@ flowchart TD
 opengl-solar-system-sim/
 ├── .github/workflows/ci.yml      # CMake + CTest (ASan/UBSan), Makefile (-Werror) & Docker CI
 ├── assets/textures/              # 11 optimized 24-bit BMP planetary textures (3.80 MB)
+├── docs/images/                  # 1280x720 OpenGL 3D screenshots (overview, Saturn, Earth & Moon)
 ├── include/
 │   ├── planet.hpp                # OpenGL-free PlanetInfo, PlanetConfig & PlanetState structs
 │   ├── bmp_image.hpp             # Hardened RAII BMP parser & asset path resolver
@@ -154,8 +163,6 @@ Running `./solar_system_sim --verify-assets`:
 Verified 11/11 BMP planetary textures successfully.
 ```
 
-*(Recommended addition: capture a 1280×720 screenshot on a desktop display and place it at `docs/preview.png`.)*
-
 ## 10. Testing
 
 ```bash
@@ -171,7 +178,6 @@ make test
 ## 11. Roadmap
 
 - Add mouse-drag camera azimuth orbit and toggle keys for orbital rings (`O`) and HUD visibility (`H`).
-- Capture and embed a 1280×720 desktop screenshot / GIF preview in `docs/`.
 
 ## 12. Known Limitations
 
